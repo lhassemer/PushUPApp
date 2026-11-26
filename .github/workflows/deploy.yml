@@ -1,0 +1,39 @@
+# Veröffentlicht die App automatisch, sobald etwas auf "main" gepusht wird:
+# Webseite (Hosting), Datenbank-Regeln (Firestore) und Push-Funktion (Functions).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+# Nie zwei Veröffentlichungen gleichzeitig
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write   # für die schlüssellose Anmeldung bei Google Cloud
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bei Google Cloud anmelden (ohne Schlüssel)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/995052515899/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deploy@push-up-duell.iam.gserviceaccount.com
+
+      - name: Abhängigkeiten der Push-Funktion installieren
+        run: npm install --no-audit --no-fund
+        working-directory: functions
+
+      - name: Veröffentlichen
+        run: npx --yes firebase-tools@latest deploy --only hosting,firestore,functions --project push-up-duell --non-interactive --force

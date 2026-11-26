@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Push-up Duell</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f1115">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Push-ups">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+  <!-- Laden -->
+  <section id="view-loading" class="view center">
+    <div class="spinner"></div>
+  </section>
+
+  <!-- Problem (Konfiguration / Datenbank) -->
+  <section id="view-problem" class="view center" hidden>
+    <div class="card">
+      <h1>Das hat nicht geklappt</h1>
+      <p id="problem-text"></p>
+      <button id="problem-retry" class="primary">Erneut versuchen</button>
+    </div>
+  </section>
+
+  <!-- Start: Account wählen oder beitreten -->
+  <section id="view-welcome" class="view center" hidden>
+    <div class="brand">
+      <img src="/icons/icon-192.png" alt="" width="72" height="72">
+      <h1>Push-up Duell</h1>
+      <p class="muted">Wer bist du?</p>
+    </div>
+    <div class="card">
+      <button id="welcome-pick" class="primary big">Account auswählen</button>
+      <button id="welcome-join" class="secondary big">Neue Person beitreten</button>
+    </div>
+  </section>
+
+  <!-- Account auswählen -->
+  <section id="view-pick" class="view center" hidden>
+    <div class="card">
+      <h1>Account auswählen</h1>
+      <div id="pick-list" class="pick-list"></div>
+      <p id="pick-empty" class="muted" hidden>Noch niemand dabei. Tritt als erste Person bei.</p>
+      <button id="pick-back" class="link">Zurück</button>
+    </div>
+  </section>
+
+  <!-- Neue Person beitreten -->
+  <section id="view-join" class="view center" hidden>
+    <form id="join-form" class="card" novalidate>
+      <h1>Neue Person beitreten</h1>
+      <label>Dein Name
+        <input id="join-name" type="text" maxlength="20" autocomplete="nickname" placeholder="So sehen dich die anderen">
+      </label>
+      <p id="join-error" class="error" hidden></p>
+      <button id="join-submit" class="primary" type="submit">Beitreten</button>
+      <button id="join-back" class="link" type="button">Zurück</button>
+    </form>
+  </section>
+
+  <!-- Hauptansicht -->
+  <section id="view-main" class="view" hidden>
+    <header class="topbar">
+      <h1 id="main-title">Push-up Duell</h1>
+      <button id="open-settings" class="icon-btn" aria-label="Einstellungen">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </header>
+
+    <!-- Tab: Rangliste -->
+    <div id="tab-board">
+      <div class="segmented" id="periods">
+        <button data-period="day" class="active">Heute</button>
+        <button data-period="week">Woche</button>
+        <button data-period="month">Monat</button>
+        <button data-period="all">Gesamt</button>
+      </div>
+      <p id="status-line" class="status-line"></p>
+      <div id="scoreboard" class="scoreboard"></div>
+    </div>
+
+    <!-- Tab: Verlauf -->
+    <div id="tab-history" hidden>
+      <div id="history-filter" class="filter-chips"></div>
+      <div id="history"></div>
+      <button id="history-more" class="secondary wide" hidden>Ältere anzeigen</button>
+    </div>
+
+    <button id="open-add" class="fab" aria-label="Liegestütze eintragen">+</button>
+
+    <nav class="tabbar" id="tabbar">
+      <button data-tab="board" class="active">Rangliste</button>
+      <button data-tab="history">Verlauf</button>
+    </nav>
+  </section>
+
+  <!-- Dialog: Eintragen -->
+  <dialog id="dlg-add">
+    <form id="add-form" method="dialog" novalidate>
+      <h2>Liegestütze eintragen</h2>
+      <input id="add-count" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="1000" placeholder="0" aria-label="Anzahl">
+      <div class="chips" id="add-chips">
+        <button type="button" data-add="5">+5</button>
+        <button type="button" data-add="10">+10</button>
+        <button type="button" data-add="20">+20</button>
+        <button type="button" data-add="25">+25</button>
+        <button type="button" data-add="50">+50</button>
+      </div>
+      <p id="add-error" class="error" hidden></p>
+      <div class="row">
+        <button type="button" class="secondary" id="add-cancel">Abbrechen</button>
+        <button type="submit" class="primary" id="add-save">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog: Einstellungen -->
+  <dialog id="dlg-settings">
+    <div class="settings">
+      <h2>Einstellungen</h2>
+
+      <label>Dein Name
+        <div class="row">
+          <input id="set-name" type="text" maxlength="20">
+          <button id="set-name-save" class="secondary">Speichern</button>
+        </div>
+      </label>
+
+      <div class="setting-block">
+        <div class="row between">
+          <span>Push-Benachrichtigungen</span>
+          <button id="push-toggle" class="secondary">Aktivieren</button>
+        </div>
+        <p id="push-hint" class="muted"></p>
+      </div>
+
+      <div class="row">
+        <button id="set-switch" class="secondary">Account wechseln</button>
+        <button id="set-close" class="primary">Fertig</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="/firebase-config.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
