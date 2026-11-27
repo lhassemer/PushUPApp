@@ -1,17 +1,19 @@
 # Push-up Duell
 
-Web-App (PWA) für Android und iPhone: Liegestütze eintragen, live vergleichen, Push-Nachricht an die anderen.
+Web-App (PWA) für Android und iPhone: Liegestütze eintragen, live vergleichen und Tagesbeiträge teilen – ohne Login.
 
 **Live:** https://push-up-duell.web.app
 
-- Kein Login: beim Öffnen «Account auswählen» oder «Neue Person beitreten»
+- Beim Öffnen einen Account auswählen oder eine neue Person hinzufügen
 - Plus-Knopf → Anzahl eingeben → alle sehen es sofort
-- Beim Eintragen kann eine eigene Nachricht an die anderen mitgeschickt werden
+- Beim Eintragen kann separat ein Tagesbeitrag (max. 280 Zeichen) geteilt und eine Push-Nachricht (max. 100 Zeichen) an die anderen gesendet werden
+- Wische nach rechts für den Tagesbeitrags-Feed und nach links für den aktuellen Tagesfund
 - Rangliste für Heute / Woche / Monat / Gesamt
 - Verlauf: wer wann wie viele Liegestütze eingetragen hat, nach Person filterbar
 - Push-Benachrichtigung an die anderen, sobald jemand etwas einträgt; optional mit eigener Nachricht
 
-**Wichtig:** Ohne Login kann jeder mitmachen, der die Adresse der App kennt.
+Der Tagesfund wird aus einer aktuellen Nachrichtenmeldung ausgewählt und direkt verlinkt.
+Fotos sind vorerst zurückgestellt, bis Speicherort und mögliche Kosten geklärt sind.
 
 ## Änderungen machen (automatisch veröffentlicht)
 
@@ -41,18 +43,29 @@ Die Live-App bleibt dann auf dem letzten funktionierenden Stand.
 |---|---|
 | `public/index.html` | Bildschirme und Texte |
 | `public/styles.css` | Farben und Aussehen |
-| `public/app.js` | Logik (Eintragen, Rangliste, Verlauf, Push aktivieren) |
+| `public/app.js` | Logik (Eintragen, Seiten, Rangliste, Verlauf, Push) |
 | `public/firebase-config.js` | Projektdaten von Firebase (nicht geheim) |
 | `public/firebase-messaging-sw.js` | Empfängt Push im Hintergrund |
-| `firestore.rules` | Was in der Datenbank erlaubt ist |
-| `functions/index.js` | Verschickt die Push-Nachrichten |
+| `firestore.rules` | Öffentlicher Datenzugriff und Eingabevalidierung |
+| `functions/index.js` | Verschickt Push-Nachrichten und aktualisiert den Tagesfund |
 | `.github/workflows/deploy.yml` | Automatisches Veröffentlichen |
+
+## Öffentlicher Zugriff
+Es gibt keine Anmeldung: Wer den App-Link kennt, kann Namen und Trainingsdaten sehen,
+einen Account auswählen oder einen neuen anlegen. Das gilt auch für die Tagesbeiträge.
+Die Regeln begrenzen weiterhin gültige Namen, Push-up-Zahlen und Textlängen.
+
+Beim ersten Aufruf des Tages wird ein aktueller Fund aus Google-News-RSS-Meldungen geladen
+und gespeichert, sodass alle denselben Fund sehen. Der Originalartikel wird verlinkt.
+Die Community-Beiträge im Feed stammen von den Teilnehmenden selbst; externe Social-Media-
+Feeds werden nicht eingebunden.
 
 ## Datenbank
 Firestore im Firebase-Projekt `push-up-duell` (Standort Zürich), Sammlungen:
 - `people`: Personen `{ name, createdAt }`
-- `entries`: Einträge `{ personId, count, createdAt, message? }`; `message` ist optional (max. 100 Zeichen)
+- `entries`: Einträge `{ personId, count, createdAt, notificationMessage?, dayPost? }`; Push-Nachricht max. 100, Tagesbeitrag max. 280 Zeichen
 - `pushTokens`: Geräte für Push `{ personId, updatedAt }`
+- `dailyFacts`: täglich ausgewählter Nachrichtenfund mit Titel, Quelle und Link
 
 Einträge lassen sich 24 Stunden lang löschen, danach sind sie fest (siehe `firestore.rules`).
 
@@ -62,4 +75,4 @@ Einträge lassen sich 24 Stunden lang löschen, danach sind sie fest (siehe `fir
 **iPhone (Safari):** Adresse öffnen → «Teilen» → «Zum Home-Bildschirm». Push funktioniert
 auf dem iPhone nur, wenn die App vom Home-Bildschirm aus geöffnet wird (ab iOS 16.4).
 
-Dann: Account wählen oder beitreten → Zahnrad → **Push-Benachrichtigungen aktivieren**.
+Dann: Account auswählen oder beitreten → Zahnrad → **Push-Benachrichtigungen aktivieren**.

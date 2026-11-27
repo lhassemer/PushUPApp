@@ -1,48 +1,52 @@
 rules_version = '2';
 
-// Die App hat kein Login: Wer die Adresse kennt, kann mitmachen.
-// Die Regeln sorgen nur dafür, dass ausschliesslich gültige Daten gespeichert
-// werden und niemand den Verlauf nachträglich umschreiben kann.
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Personen (Accounts)
+    // Kein Login: App-Daten sind für alle mit dem Link zugänglich.
     match /people/{personId} {
       allow read: if true;
       allow create: if request.resource.data.keys().hasOnly(['name', 'createdAt'])
         && validName(request.resource.data.name)
         && request.resource.data.createdAt == request.time;
-      // Nur der Name darf geändert werden
       allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
         && validName(request.resource.data.name);
       allow delete: if false;
     }
 
-    // Liegestütz-Einträge (= Verlauf)
     match /entries/{entryId} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['personId', 'count', 'message', 'createdAt'])
+      allow create: if request.resource.data.keys().hasOnly([
+          'personId', 'count', 'notificationMessage', 'dayPost', 'message', 'createdAt'
+        ])
         && request.resource.data.personId is string
         && exists(/databases/$(database)/documents/people/$(request.resource.data.personId))
         && request.resource.data.count is int
         && request.resource.data.count >= 1
         && request.resource.data.count <= 1000
+        && (!request.resource.data.keys().hasAny(['notificationMessage'])
+          || (request.resource.data.notificationMessage is string
+            && request.resource.data.notificationMessage.size() <= 100))
+        && (!request.resource.data.keys().hasAny(['dayPost'])
+          || (request.resource.data.dayPost is string && request.resource.data.dayPost.size() <= 280))
         && (!request.resource.data.keys().hasAny(['message'])
-          || (request.resource.data.message is string && request.resource.data.message.size() <= 100))
+          || (request.resource.data.message is string && request.resource.data.message.size() <= 280))
         && request.resource.data.createdAt == request.time;
-      // Einträge können nie geändert und nur 24 Stunden lang gelöscht werden
       allow update: if false;
       allow delete: if request.time < resource.data.createdAt + duration.value(1, 'd');
     }
 
-    // Push-Tokens der Geräte: Dokument-ID = Token. Nur der Server liest sie.
     match /pushTokens/{token} {
       allow read: if false;
       allow create, update: if request.resource.data.keys().hasOnly(['personId', 'updatedAt'])
         && request.resource.data.personId is string
         && request.resource.data.updatedAt == request.time;
       allow delete: if true;
+    }
+
+    match /dailyFacts/{factId} {
+      allow read: if true;
+      allow write: if false;
     }
 
     function validName(name) {

@@ -6,11 +6,13 @@ import {
 import {
   getMessaging, getToken, deleteToken, onMessage, isSupported,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 
 // ───────────── Hilfsfunktionen ─────────────
 const $ = (id) => document.getElementById(id);
 const VIEWS = ["loading", "problem", "welcome", "pick", "join", "main"];
 let currentView = "loading";
+const REGION = "europe-west6";
 function show(name) {
   currentView = name;
   for (const v of VIEWS) $("view-" + v).hidden = v !== name;
@@ -55,6 +57,7 @@ if (!cfg || !cfg.apiKey || cfg.apiKey.includes("HIER_")) {
 }
 
 const app = initializeApp(cfg);
+const functions = getFunctions(app, REGION);
 const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
@@ -62,12 +65,15 @@ const db = initializeFirestore(app, {
 const DAY = 86400000;
 const PAGE = 100;
 const state = {
-  me: store("personId"),  // gewählter Account auf diesem Gerät
+  me: store("personId"),
   people: new Map(),      // id → { name }
   entries: [],            // { id, personId, count, date }
   peopleLoaded: false,
+  fact: null,
+  factError: "",
   period: "day",
   tab: "board",
+  page: "stats",
   filter: "all",
   limit: PAGE,
 };
@@ -77,19 +83,59 @@ const onDbError = (err) => {
   problem("Keine Verbindung zur Datenbank. Prüfe dein Internet. Falls die App neu ist: Wurden die Regeln mit «firebase deploy» veröffentlicht?");
 };
 
-onSnapshot(collection(db, "people"), (snap) => {
-  state.people = new Map(snap.docs.map((d) => [d.id, d.data()]));
-  state.peopleLoaded = true;
-  route();
-}, onDbError);
+let factRequestDate = null;
+let factUnsubscribe = null;
+let listeningFactDate = null;
+let pendingMe = null;
+let pageSwipe = null;
 
-onSnapshot(query(collection(db, "entries"), orderBy("createdAt", "desc")), (snap) => {
-  state.entries = snap.docs.map((d) => {
-    const data = d.data({ serverTimestamps: "estimate" });
-    return { id: d.id, personId: data.personId, count: data.count, date: data.createdAt?.toDate() ?? new Date() };
+function dateKey() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type) => parts.find((p) => p.type === type).value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+function watchDailyFact() {
+  const factDate = dateKey();
+  if (listeningFactDate === factDate) return;
+  factUnsubscribe?.();
+  listeningFactDate = factDate;
+  factRequestDate = null;
+  state.fact = null;
+  state.factError = "";
+  factUnsubscribe = onSnapshot(doc(db, "dailyFacts", factDate), (snap) => {
+    state.fact = snap.exists() ? snap.data() : null;
+    if (!state.fact) requestDailyFact(factDate);
+    if (currentView === "main") renderFact();
+  }, (err) => {
+    console.error("Tagesfakt konnte nicht geladen werden:", err);
+    state.factError = "Der Tagesfakt konnte nicht geladen werden.";
+    if (currentView === "main") renderFact();
   });
-  if (currentView === "main") render();
-}, onDbError);
+}
+
+function setMe(id) {
+  state.me = id;
+  store("personId", id);
+}
+
+async function requestDailyFact(date) {
+  if (factRequestDate === date) return;
+  factRequestDate = date;
+  try {
+    const result = await httpsCallable(functions, "getDailyFact")({});
+    if (date !== dateKey()) return;
+    state.fact = result.data;
+    state.factError = "";
+  } catch (err) {
+    if (date !== dateKey()) return;
+    console.error(err);
+    state.factError = "Der Tagesfakt konnte nicht geladen werden.";
+  }
+  if (currentView === "main") renderFact();
+}
 
 // Entscheidet, welcher Bildschirm gezeigt wird
 function route() {
@@ -104,13 +150,28 @@ function route() {
     show("welcome");
   }
 }
-let pendingMe = null; // gerade beigetreten, Bestätigung der Datenbank steht noch aus
-function setMe(id) {
-  state.me = id;
-  store("personId", id);
-}
 
-// ───────────── Account wählen / beitreten ─────────────
+onSnapshot(collection(db, "people"), (snap) => {
+  state.people = new Map(snap.docs.map((d) => [d.id, d.data()]));
+  state.peopleLoaded = true;
+  route();
+}, onDbError);
+
+onSnapshot(query(collection(db, "entries"), orderBy("createdAt", "desc")), (snap) => {
+  state.entries = snap.docs.map((d) => {
+    const data = d.data({ serverTimestamps: "estimate" });
+    return {
+      id: d.id, personId: data.personId, count: data.count,
+      dayPost: typeof data.dayPost === "string" ? data.dayPost : "",
+      date: data.createdAt?.toDate() ?? new Date(),
+    };
+  });
+  if (currentView === "main") render();
+}, onDbError);
+
+watchDailyFact();
+setInterval(watchDailyFact, 60000);
+
 $("welcome-pick").onclick = () => { show("pick"); renderPick(); };
 $("welcome-join").onclick = () => {
   $("join-name").value = "";
@@ -124,13 +185,14 @@ $("join-back").onclick = () => show("welcome");
 function sortedPeople() {
   return [...state.people.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name, "de"));
 }
+
 function renderPick() {
   const people = sortedPeople();
   $("pick-empty").hidden = people.length > 0;
-  $("pick-list").replaceChildren(...people.map(([id, p]) => {
-    const btn = el("button", { className: "secondary big" }, p.name);
-    btn.onclick = () => { setMe(id); route(); };
-    return btn;
+  $("pick-list").replaceChildren(...people.map(([id, person]) => {
+    const button = el("button", { className: "secondary big" }, person.name);
+    button.onclick = () => { setMe(id); route(); };
+    return button;
   }));
 }
 
@@ -143,7 +205,6 @@ $("join-form").addEventListener("submit", async (e) => {
   setError("join-error");
   $("join-submit").disabled = true;
   try {
-    // ID sofort vergeben, damit der Account auch bei langsamer Verbindung gleich da ist
     const ref = doc(collection(db, "people"));
     const saving = setDoc(ref, { name, createdAt: serverTimestamp() });
     pendingMe = ref.id;
@@ -187,6 +248,168 @@ const nameOf = (id) => state.people.get(id)?.name || "Unbekannt";
 
 function render() {
   $("main-title").textContent = `Hallo ${nameOf(state.me)}`;
+  $("tab-board").hidden = state.tab !== "board";
+  $("tab-history").hidden = state.tab !== "history";
+  for (const button of $("stats-tabs").querySelectorAll("button[data-tab]")) {
+    button.classList.toggle("active", button.dataset.tab === state.tab);
+  }
+  renderPage();
+  renderCommunity();
+  renderFact();
+  if (state.tab === "board") renderBoard();
+  else renderHistory();
+}
+
+function renderPage() {
+  const pages = ["feed", "stats", "fact"];
+  const index = pages.indexOf(state.page);
+  if (!pageSwipe?.dragging) {
+    $("page-track").style.transform = `translateX(-${index * 100 / 3}%)`;
+  }
+  $("open-add").hidden = state.page !== "stats";
+  for (const button of $("page-nav").querySelectorAll("button[data-page]")) {
+    button.classList.toggle("active", button.dataset.page === state.page);
+  }
+  for (const page of pages) {
+    const node = $(`page-${page}`);
+    node.setAttribute("aria-hidden", String(page !== state.page));
+    node.inert = page !== state.page;
+  }
+}
+
+function renderCommunity() {
+  const posts = state.entries.filter((entry) => entry.dayPost).slice(0, PAGE);
+  const box = $("day-feed");
+  if (!posts.length) {
+    box.replaceChildren(el("p", { className: "muted empty" }, "Noch keine Tagesbeiträge. Teile beim nächsten Training etwas aus deinem Tag."));
+    return;
+  }
+  box.replaceChildren(...posts.map((entry) => el("article", { className: "day-post" },
+    el("div", { className: "day-post-head" },
+      el("strong", {}, nameOf(entry.personId)),
+      el("span", { className: "when" }, `${dayLabel(entry.date)} · ${timeFmt.format(entry.date)} Uhr`),
+    ),
+    el("p", { className: "day-post-message" }, entry.dayPost),
+    el("span", { className: "day-post-count" }, `+${entry.count} Liegestütze`),
+  )));
+}
+
+function renderFact() {
+  const box = $("daily-fact");
+  if (!state.fact) {
+    box.replaceChildren(el("p", { className: "muted" },
+      state.factError || "Der heutige Fund wird geladen …"));
+    return;
+  }
+  const title = state.fact.title || "Aktueller Fund";
+  const source = state.fact.source || "Nachrichtenquelle";
+  const link = state.fact.link;
+  const content = [
+    el("p", { className: "fact-kicker" }, "Aus aktuellen Meldungen"),
+    el("p", { className: "fact-title" }, title),
+    el("p", { className: "muted" }, source),
+  ];
+  if (state.fact.publishedAt && Number.isFinite(Date.parse(state.fact.publishedAt))) {
+    content.push(el("p", { className: "muted" }, `Veröffentlicht: ${dayFmt.format(new Date(state.fact.publishedAt))}`));
+  }
+  if (link) {
+    const anchor = el("a", {
+      href: link, target: "_blank", rel: "noopener noreferrer", className: "fact-link",
+    }, "Quelle öffnen ↗");
+    content.push(anchor);
+  }
+  box.replaceChildren(...content);
+}
+
+function setPage(page) {
+  if (!["feed", "stats", "fact"].includes(page)) return;
+  state.page = page;
+  window.scrollTo(0, 0);
+  renderPage();
+}
+
+function changePageBySwipe(delta) {
+  const pages = ["feed", "stats", "fact"];
+  const index = pages.indexOf(state.page);
+  const next = Math.max(0, Math.min(pages.length - 1, index + delta));
+  setPage(pages[next]);
+}
+
+$("page-viewport").addEventListener("pointerdown", (event) => {
+  if (!event.isPrimary || event.button !== 0 ||
+      event.target.closest("button, a, input, textarea, select, .filter-chips")) {
+    pageSwipe = null;
+    return;
+  }
+  const pages = ["feed", "stats", "fact"];
+  pageSwipe = {
+    pointerId: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    index: pages.indexOf(state.page),
+    width: $("page-viewport").clientWidth,
+    startedAt: performance.now(),
+    dragging: false,
+  };
+  event.currentTarget.setPointerCapture(event.pointerId);
+});
+$("page-viewport").addEventListener("pointermove", (event) => {
+  if (!pageSwipe || event.pointerId !== pageSwipe.pointerId) return;
+  const dx = event.clientX - pageSwipe.x;
+  const dy = event.clientY - pageSwipe.y;
+  if (!pageSwipe.dragging) {
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+      pageSwipe = null;
+      return;
+    }
+    if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.1) return;
+    pageSwipe.dragging = true;
+    $("page-track").classList.add("is-dragging");
+  }
+  event.preventDefault();
+
+  const maxX = pageSwipe.width * 2;
+  let trackX = -pageSwipe.index * pageSwipe.width + dx;
+  if (trackX > 0) trackX *= 0.25;
+  else if (trackX < -maxX) trackX = -maxX + (trackX + maxX) * 0.25;
+  const offset = trackX + pageSwipe.index * pageSwipe.width;
+  $("page-track").style.transform = `translateX(calc(-${pageSwipe.index * 100 / 3}% + ${offset}px))`;
+});
+function finishPageSwipe(event, cancelled = false) {
+  if (!pageSwipe || (event && event.pointerId !== pageSwipe.pointerId)) return;
+  const gesture = pageSwipe;
+  pageSwipe = null;
+  if (!gesture.dragging) return;
+
+  $("page-track").classList.remove("is-dragging");
+  if (cancelled) {
+    renderPage();
+    return;
+  }
+
+  const dx = event.clientX - gesture.x;
+  const distance = Math.abs(dx);
+  const elapsed = Math.max(1, performance.now() - gesture.startedAt);
+  const shouldChange = distance >= Math.max(45, gesture.width * 0.18)
+    || (distance > 24 && distance / elapsed > 0.5);
+  if (!shouldChange) {
+    renderPage();
+    return;
+  }
+
+  let delta = Math.round(-dx / gesture.width);
+  if (delta === 0) delta = dx < 0 ? 1 : -1;
+  changePageBySwipe(delta);
+}
+$("page-viewport").addEventListener("pointerup", (event) => finishPageSwipe(event));
+$("page-viewport").addEventListener("pointercancel", (event) => finishPageSwipe(event, true));
+$("page-viewport").addEventListener("lostpointercapture", (event) => finishPageSwipe(event, true));
+$("page-nav").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-page]");
+  if (button) setPage(button.dataset.page);
+});
+
+function renderStats() {
   $("tab-board").hidden = state.tab !== "board";
   $("tab-history").hidden = state.tab !== "history";
   if (state.tab === "board") renderBoard();
@@ -308,19 +531,20 @@ $("periods").addEventListener("click", (e) => {
   renderBoard();
 });
 
-$("tabbar").addEventListener("click", (e) => {
+$("stats-tabs").addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-tab]");
   if (!btn) return;
   state.tab = btn.dataset.tab;
-  for (const b of $("tabbar").children) b.classList.toggle("active", b === btn);
   window.scrollTo(0, 0);
-  render();
+  renderStats();
+  for (const b of $("stats-tabs").children) b.classList.toggle("active", b === btn);
 });
 
 // ───────────── Eintragen ─────────────
 $("open-add").onclick = () => {
   $("add-count").value = "";
-  $("add-message").value = "";
+  $("add-notification").value = "";
+  $("add-post").value = "";
   setError("add-error");
   $("dlg-add").showModal();
   $("add-count").focus();
@@ -335,7 +559,8 @@ $("add-chips").addEventListener("click", (e) => {
 $("add-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const count = Number($("add-count").value);
-  const message = $("add-message").value.trim();
+  const notificationMessage = $("add-notification").value.trim();
+  const dayPost = $("add-post").value.trim();
   if (!Number.isInteger(count) || count < 1 || count > 1000) {
     return setError("add-error", "Bitte eine Zahl zwischen 1 und 1000 eingeben.");
   }
@@ -344,10 +569,12 @@ $("add-form").addEventListener("submit", async (e) => {
     await addDoc(collection(db, "entries"), {
       personId: state.me,
       count,
-      ...(message ? { message } : {}),
+      ...(notificationMessage ? { notificationMessage } : {}),
+      ...(dayPost ? { dayPost } : {}),
       createdAt: serverTimestamp(),
     });
     toast(`+${count} eingetragen 💪`);
+    setPage("fact");
   } catch {
     toast("Speichern hat nicht geklappt.");
   }
@@ -377,6 +604,7 @@ $("set-switch").onclick = async () => {
   $("dlg-settings").close();
   await disablePush(true).catch(() => {});
   setMe(null);
+  state.page = "stats";
   show("welcome");
 };
 

@@ -43,7 +43,6 @@
     </div>
   </section>
 
-  <!-- Account auswählen -->
   <section id="view-pick" class="view center" hidden>
     <div class="card">
       <h1>Account auswählen</h1>
@@ -53,7 +52,6 @@
     </div>
   </section>
 
-  <!-- Neue Person beitreten -->
   <section id="view-join" class="view center" hidden>
     <form id="join-form" class="card" novalidate>
       <h1>Neue Person beitreten</h1>
@@ -66,7 +64,6 @@
     </form>
   </section>
 
-  <!-- Hauptansicht -->
   <section id="view-main" class="view" hidden>
     <header class="topbar">
       <h1 id="main-title">Push-up Duell</h1>
@@ -75,40 +72,64 @@
       </button>
     </header>
 
-    <!-- Tab: Rangliste -->
-    <div id="tab-board">
-      <div class="segmented" id="periods">
-        <button data-period="day" class="active">Heute</button>
-        <button data-period="week">Woche</button>
-        <button data-period="month">Monat</button>
-        <button data-period="all">Gesamt</button>
+    <div id="page-viewport">
+      <div id="page-track">
+        <section id="page-feed" class="app-page" aria-label="Beiträge">
+          <h2>Aus dem Alltag</h2>
+          <p class="muted">Was die anderen bei ihrem Training erlebt haben.</p>
+          <div id="day-feed"></div>
+        </section>
+
+        <section id="page-stats" class="app-page" aria-label="Statistik">
+          <div class="segmented stats-tabs" id="stats-tabs">
+            <button data-tab="board" class="active">Rangliste</button>
+            <button data-tab="history">Verlauf</button>
+          </div>
+          <div id="tab-board">
+            <div class="segmented" id="periods">
+              <button data-period="day" class="active">Heute</button>
+              <button data-period="week">Woche</button>
+              <button data-period="month">Monat</button>
+              <button data-period="all">Gesamt</button>
+            </div>
+            <p id="status-line" class="status-line"></p>
+            <div id="scoreboard" class="scoreboard"></div>
+          </div>
+          <div id="tab-history" hidden>
+            <div id="history-filter" class="filter-chips"></div>
+            <div id="history"></div>
+            <button id="history-more" class="secondary wide" hidden>Ältere anzeigen</button>
+          </div>
+          <button id="open-add" class="fab" aria-label="Liegestütze eintragen">+</button>
+        </section>
+
+        <section id="page-fact" class="app-page" aria-label="Tagesfakt">
+          <h2>Fakt des Tages</h2>
+          <div id="daily-fact" class="fact-card">
+            <p class="muted">Der heutige Fund wird geladen …</p>
+          </div>
+        </section>
       </div>
-      <p id="status-line" class="status-line"></p>
-      <div id="scoreboard" class="scoreboard"></div>
     </div>
 
-    <!-- Tab: Verlauf -->
-    <div id="tab-history" hidden>
-      <div id="history-filter" class="filter-chips"></div>
-      <div id="history"></div>
-      <button id="history-more" class="secondary wide" hidden>Ältere anzeigen</button>
-    </div>
-
-    <button id="open-add" class="fab" aria-label="Liegestütze eintragen">+</button>
-
-    <nav class="tabbar" id="tabbar">
-      <button data-tab="board" class="active">Rangliste</button>
-      <button data-tab="history">Verlauf</button>
+    <nav class="page-nav" id="page-nav" aria-label="App-Seiten">
+      <button data-page="feed">Alltag</button>
+      <button data-page="stats" class="active">Statistik</button>
+      <button data-page="fact">Tagesfakt</button>
     </nav>
   </section>
 
-  <!-- Dialog: Eintragen -->
   <dialog id="dlg-add">
     <form id="add-form" method="dialog" novalidate>
       <h2>Liegestütze eintragen</h2>
       <input id="add-count" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="1000" placeholder="0" aria-label="Anzahl">
-      <label>Nachricht an die anderen (optional)
-        <input id="add-message" type="text" maxlength="100" placeholder="z. B. Zeit nachzuziehen!">
+      <label>Push-Benachrichtigung an die anderen (optional)
+        <input id="add-notification" type="text" maxlength="100" placeholder="z. B. Zeit nachzuziehen!">
+        <span class="muted">Wird nur als Push gesendet, nicht im Feed angezeigt.</span>
+      </label>
+      <label>Beitrag aus deinem Tag (optional)
+        <textarea id="add-post" rows="3" maxlength="280" placeholder="Wie war dein Tag?"></textarea>
+        <span class="muted">Wird im Alltag-Feed angezeigt, nicht als Push gesendet.</span>
       </label>
       <div class="chips" id="add-chips">
         <button type="button" data-add="5">+5</button>
@@ -125,7 +146,6 @@
     </form>
   </dialog>
 
-  <!-- Dialog: Einstellungen -->
   <dialog id="dlg-settings">
     <div class="settings">
       <h2>Einstellungen</h2>
