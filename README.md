@@ -8,11 +8,16 @@ Web-App (PWA) für Android und iPhone: Liegestütze eintragen, live vergleichen 
 - Plus-Knopf → Anzahl eingeben → alle sehen es sofort
 - Beim Eintragen kann separat ein Tagesbeitrag (max. 280 Zeichen) geteilt und eine Push-Nachricht (max. 100 Zeichen) an die anderen gesendet werden
 - Wische nach rechts für den Tagesbeitrags-Feed und nach links für den aktuellen Tagesfund
+- Die Tagesfakten-Seite zeigt zusätzlich ein tägliches Alltags- oder Reisewort auf Englisch, Chinesisch mit Pinyin und Koreanisch mit Umschrift
 - Rangliste für Heute / Woche / Monat / Gesamt
 - Verlauf: wer wann wie viele Liegestütze eingetragen hat, nach Person filterbar
 - Push-Benachrichtigung an die anderen, sobald jemand etwas einträgt; optional mit eigener Nachricht
 
-Der Tagesfund wird aus einer aktuellen Nachrichtenmeldung ausgewählt und direkt verlinkt.
+Der Tagesfund ist ein einzelner Satz: abwechselnd ein Schweizer Google-Trend mit Link zu
+aktuellen Hintergründen oder ein Fun Fact aus einer kuratierten Sammlung. Wenn Google Trends
+nicht erreichbar ist, wird ersatzweise ein Fun Fact angezeigt. Ein separates tägliches
+Alltags- und Reisewort wird auf Englisch, Chinesisch (mit Pinyin) und Koreanisch (mit Umschrift)
+angezeigt.
 Fotos sind vorerst zurückgestellt, bis Speicherort und mögliche Kosten geklärt sind.
 
 ## Änderungen machen (automatisch veröffentlicht)
@@ -55,8 +60,8 @@ Es gibt keine Anmeldung: Wer den App-Link kennt, kann Namen und Trainingsdaten s
 einen Account auswählen oder einen neuen anlegen. Das gilt auch für die Tagesbeiträge.
 Die Regeln begrenzen weiterhin gültige Namen, Push-up-Zahlen und Textlängen.
 
-Beim ersten Aufruf des Tages wird ein aktueller Fund aus Google-News-RSS-Meldungen geladen
-und gespeichert, sodass alle denselben Fund sehen. Der Originalartikel wird verlinkt.
+Beim ersten Aufruf des Tages wird ein aktueller Schweizer Google-Trend oder ein Fun Fact geladen
+und gespeichert, sodass alle denselben Fund sehen. Bei Trends wird eine aktuelle Quelle verlinkt.
 Die Community-Beiträge im Feed stammen von den Teilnehmenden selbst; externe Social-Media-
 Feeds werden nicht eingebunden.
 
@@ -65,7 +70,7 @@ Firestore im Firebase-Projekt `push-up-duell` (Standort Zürich), Sammlungen:
 - `people`: Personen `{ name, createdAt }`
 - `entries`: Einträge `{ personId, count, createdAt, notificationMessage?, dayPost? }`; Push-Nachricht max. 100, Tagesbeitrag max. 280 Zeichen
 - `pushTokens`: Geräte für Push `{ personId, updatedAt }`
-- `dailyFacts`: täglich ausgewählter Nachrichtenfund mit Titel, Quelle und Link
+- `dailyFacts`: täglicher Ein-Satz-Trend oder Fun Fact; das tägliche Sprachwort liegt kuratiert in der App
 
 Einträge lassen sich 24 Stunden lang löschen, danach sind sie fest (siehe `firestore.rules`).
 

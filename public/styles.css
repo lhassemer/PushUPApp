@@ -144,7 +144,8 @@ button:active:not(:disabled) { transform: scale(.98); }
 
 .fab {
   position: fixed;
-  right: max(20px, calc(50% - 240px));
+  left: calc(50% - 34px);
+  right: auto;
   bottom: calc(env(safe-area-inset-bottom) + 24px);
   width: 68px; height: 68px; border-radius: 50%;
   background: var(--accent); color: var(--accent-ink);
@@ -304,3 +305,22 @@ button.wide { width: 100%; margin-top: 14px; }
 }
 .fact-title { font-size: 1.15rem; font-weight: 700; line-height: 1.4; }
 .fact-link { display: inline-block; margin-top: 4px; color: var(--accent); font-weight: 700; }
+.word-card {
+  margin-top: 16px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.word-card h2 { margin: 0 0 12px; }
+.word-entry { padding: 10px 0; border-top: 1px solid var(--line); }
+.word-entry:first-child { border-top: 0; padding-top: 0; }
+.word-label {
+  display: block;
+  color: var(--muted);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.word-script { display: block; margin-top: 4px; font-size: 1.35rem; }
+.word-phonetic { display: block; margin-top: 2px; color: var(--muted); font-size: .9rem; }

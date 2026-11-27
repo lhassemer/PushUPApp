@@ -100,7 +100,6 @@
             <div id="history"></div>
             <button id="history-more" class="secondary wide" hidden>Ältere anzeigen</button>
           </div>
-          <button id="open-add" class="fab" aria-label="Liegestütze eintragen">+</button>
         </section>
 
         <section id="page-fact" class="app-page" aria-label="Tagesfakt">
@@ -108,9 +107,30 @@
           <div id="daily-fact" class="fact-card">
             <p class="muted">Der heutige Fund wird geladen …</p>
           </div>
+          <section class="word-card" aria-labelledby="daily-word-title">
+            <h2 id="daily-word-title">Wort des Tages</h2>
+            <div id="daily-word">
+              <div class="word-entry">
+                <span class="word-label">English</span>
+                <strong id="daily-word-english" class="word-script"></strong>
+              </div>
+              <div class="word-entry">
+                <span class="word-label">Chinesisch (Mandarin) · Pinyin</span>
+                <strong id="daily-word-chinese" class="word-script"></strong>
+                <span id="daily-word-pinyin" class="word-phonetic"></span>
+              </div>
+              <div class="word-entry">
+                <span class="word-label">Koreanisch · Umschrift</span>
+                <strong id="daily-word-korean" class="word-script"></strong>
+                <span id="daily-word-romanization" class="word-phonetic"></span>
+              </div>
+            </div>
+          </section>
         </section>
       </div>
     </div>
+
+    <button id="open-add" class="fab" aria-label="Liegestütze eintragen">+</button>
 
     <nav class="page-nav" id="page-nav" aria-label="App-Seiten">
       <button data-page="feed">Alltag</button>

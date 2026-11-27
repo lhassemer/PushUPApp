@@ -64,6 +64,32 @@ const db = initializeFirestore(app, {
 
 const DAY = 86400000;
 const PAGE = 100;
+const DAILY_WORDS = [
+  { english: "Hello", chinese: "你好", pinyin: "nǐ hǎo", korean: "안녕하세요", romanization: "annyeonghaseyo" },
+  { english: "Thank you", chinese: "谢谢", pinyin: "xièxie", korean: "감사합니다", romanization: "gamsahamnida" },
+  { english: "Water", chinese: "水", pinyin: "shuǐ", korean: "물", romanization: "mul" },
+  { english: "Coffee", chinese: "咖啡", pinyin: "kāfēi", korean: "커피", romanization: "keopi" },
+  { english: "Food", chinese: "食物", pinyin: "shíwù", korean: "음식", romanization: "eumsik" },
+  { english: "Toilet", chinese: "洗手间", pinyin: "xǐshǒujiān", korean: "화장실", romanization: "hwajangsil" },
+  { english: "Train station", chinese: "火车站", pinyin: "huǒchēzhàn", korean: "기차역", romanization: "gichayeok" },
+  { english: "Airport", chinese: "机场", pinyin: "jīchǎng", korean: "공항", romanization: "gonghang" },
+  { english: "Hotel", chinese: "酒店", pinyin: "jiǔdiàn", korean: "호텔", romanization: "hotel" },
+  { english: "Taxi", chinese: "出租车", pinyin: "chūzūchē", korean: "택시", romanization: "taeksi" },
+  { english: "Ticket", chinese: "票", pinyin: "piào", korean: "표", romanization: "pyo" },
+  { english: "This, please", chinese: "这个", pinyin: "zhège", korean: "이거 주세요", romanization: "igeo juseyo" },
+  { english: "How much is it?", chinese: "多少钱？", pinyin: "duōshǎo qián?", korean: "얼마예요?", romanization: "eolmayeyo?" },
+  { english: "Excuse me", chinese: "不好意思", pinyin: "bù hǎo yìsi", korean: "실례합니다", romanization: "sillyehamnida" },
+  { english: "Help, please", chinese: "请帮帮我", pinyin: "qǐng bāngbang wǒ", korean: "도와주세요", romanization: "dowajuseyo" },
+  { english: "Where is the bathroom?", chinese: "洗手间在哪里？", pinyin: "xǐshǒujiān zài nǎlǐ?", korean: "화장실이 어디예요?", romanization: "hwajangsiri eodiyeyo?" },
+  { english: "I don't understand", chinese: "我听不懂", pinyin: "wǒ tīng bù dǒng", korean: "이해하지 못해요", romanization: "ihaehaji mothaeyo" },
+  { english: "Goodbye", chinese: "再见", pinyin: "zàijiàn", korean: "안녕히 가세요", romanization: "annyeonghi gaseyo" },
+  { english: "Exit", chinese: "出口", pinyin: "chūkǒu", korean: "출구", romanization: "chulgu" },
+  { english: "Bus", chinese: "公共汽车", pinyin: "gōnggòng qìchē", korean: "버스", romanization: "beoseu" },
+  { english: "Left", chinese: "左", pinyin: "zuǒ", korean: "왼쪽", romanization: "oenjjok" },
+  { english: "Right", chinese: "右", pinyin: "yòu", korean: "오른쪽", romanization: "oreunjjok" },
+  { english: "Today", chinese: "今天", pinyin: "jīntiān", korean: "오늘", romanization: "oneul" },
+  { english: "Tomorrow", chinese: "明天", pinyin: "míngtiān", korean: "내일", romanization: "naeil" },
+];
 const state = {
   me: store("personId"),
   people: new Map(),      // id → { name }
@@ -106,7 +132,8 @@ function watchDailyFact() {
   state.fact = null;
   state.factError = "";
   factUnsubscribe = onSnapshot(doc(db, "dailyFacts", factDate), (snap) => {
-    state.fact = snap.exists() ? snap.data() : null;
+    const data = snap.exists() ? snap.data() : null;
+    state.fact = typeof data?.sentence === "string" ? data : null;
     if (!state.fact) requestDailyFact(factDate);
     if (currentView === "main") renderFact();
   }, (err) => {
@@ -127,6 +154,9 @@ async function requestDailyFact(date) {
   try {
     const result = await httpsCallable(functions, "getDailyFact")({});
     if (date !== dateKey()) return;
+    if (typeof result.data?.sentence !== "string" || !result.data.sentence) {
+      throw new Error("Der Tagesfund hat ein ungültiges Format.");
+    }
     state.fact = result.data;
     state.factError = "";
   } catch (err) {
@@ -256,6 +286,7 @@ function render() {
   renderPage();
   renderCommunity();
   renderFact();
+  renderDailyWord();
   if (state.tab === "board") renderBoard();
   else renderHistory();
 }
@@ -296,29 +327,37 @@ function renderCommunity() {
 
 function renderFact() {
   const box = $("daily-fact");
-  if (!state.fact) {
+  if (!state.fact || typeof state.fact.sentence !== "string") {
     box.replaceChildren(el("p", { className: "muted" },
       state.factError || "Der heutige Fund wird geladen …"));
     return;
   }
-  const title = state.fact.title || "Aktueller Fund";
-  const source = state.fact.source || "Nachrichtenquelle";
+  const isTrend = state.fact.kind === "trend";
+  const source = state.fact.source;
   const link = state.fact.link;
   const content = [
-    el("p", { className: "fact-kicker" }, "Aus aktuellen Meldungen"),
-    el("p", { className: "fact-title" }, title),
-    el("p", { className: "muted" }, source),
+    el("p", { className: "fact-kicker" }, isTrend ? "Gerade im Trend" : "Lustiger Fun Fact"),
+    el("p", { className: "fact-title" }, state.fact.sentence),
   ];
-  if (state.fact.publishedAt && Number.isFinite(Date.parse(state.fact.publishedAt))) {
-    content.push(el("p", { className: "muted" }, `Veröffentlicht: ${dayFmt.format(new Date(state.fact.publishedAt))}`));
-  }
+  if (source) content.push(el("p", { className: "muted" }, source));
   if (link) {
     const anchor = el("a", {
       href: link, target: "_blank", rel: "noopener noreferrer", className: "fact-link",
-    }, "Quelle öffnen ↗");
+    }, "Aktuelle Meldung öffnen ↗");
     content.push(anchor);
   }
   box.replaceChildren(...content);
+}
+
+function renderDailyWord() {
+  const [year, month, day] = dateKey().split("-").map(Number);
+  const dayIndex = Math.floor(Date.UTC(year, month - 1, day) / DAY);
+  const word = DAILY_WORDS[dayIndex % DAILY_WORDS.length];
+  $("daily-word-english").textContent = word.english;
+  $("daily-word-chinese").textContent = word.chinese;
+  $("daily-word-pinyin").textContent = word.pinyin;
+  $("daily-word-korean").textContent = word.korean;
+  $("daily-word-romanization").textContent = word.romanization;
 }
 
 function setPage(page) {
