@@ -9,6 +9,7 @@ Web-App (PWA) für Android und iPhone: Liegestütze eintragen, live vergleichen 
 - Beim Eintragen kann separat ein Tagesbeitrag (max. 280 Zeichen) geteilt und eine Push-Nachricht (max. 100 Zeichen) an die anderen gesendet werden
 - Wische nach rechts für den Tagesbeitrags-Feed und nach links für den aktuellen Tagesfund
 - Die Tagesfakten-Seite zeigt zusätzlich ein tägliches Alltags- oder Reisewort auf Englisch, Chinesisch mit Pinyin und Koreanisch mit Umschrift
+- Jedes heute geloggte Liegestütz schaltet für den eigenen Account ein weiteres chinesisches und koreanisches Trainingswort mit Aussprachehilfe frei; am nächsten Tag beginnt die Liste wieder leer
 - Rangliste für Heute / Woche / Monat / Gesamt
 - Verlauf: wer wann wie viele Liegestütze eingetragen hat, nach Person filterbar
 - Push-Benachrichtigung an die anderen, sobald jemand etwas einträgt; optional mit eigener Nachricht

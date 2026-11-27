@@ -64,6 +64,9 @@ const db = initializeFirestore(app, {
 
 const DAY = 86400000;
 const PAGE = 100;
+const zurichDateFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit",
+});
 const pageViewport = $("page-viewport");
 const addButton = $("open-add");
 if (pageViewport && addButton && pageViewport.contains(addButton)) {
@@ -95,6 +98,25 @@ const DAILY_WORDS = [
   { english: "Today", chinese: "今天", pinyin: "jīntiān", korean: "오늘", romanization: "oneul" },
   { english: "Tomorrow", chinese: "明天", pinyin: "míngtiān", korean: "내일", romanization: "naeil" },
 ];
+const TRAINING_WORDS = [
+  ...DAILY_WORDS,
+  { english: "Good morning", chinese: "早上好", pinyin: "zǎoshang hǎo", korean: "좋은 아침", romanization: "joeun achim" },
+  { english: "Good evening", chinese: "晚上好", pinyin: "wǎnshàng hǎo", korean: "좋은 저녁", romanization: "joeun jeonyeok" },
+  { english: "Good night", chinese: "晚安", pinyin: "wǎn'ān", korean: "안녕히 주무세요", romanization: "annyeonghi jumuseyo" },
+  { english: "Please", chinese: "请", pinyin: "qǐng", korean: "주세요", romanization: "juseyo" },
+  { english: "Sorry", chinese: "对不起", pinyin: "duìbuqǐ", korean: "죄송합니다", romanization: "joesonghamnida" },
+  { english: "Yes", chinese: "是", pinyin: "shì", korean: "네", romanization: "ne" },
+  { english: "No", chinese: "不", pinyin: "bù", korean: "아니요", romanization: "aniyo" },
+  { english: "Where?", chinese: "哪里？", pinyin: "nǎlǐ?", korean: "어디예요?", romanization: "eodiyeyo?" },
+  { english: "What?", chinese: "什么？", pinyin: "shénme?", korean: "뭐예요?", romanization: "mwoyeyo?" },
+  { english: "Here", chinese: "这里", pinyin: "zhèlǐ", korean: "여기", romanization: "yeogi" },
+  { english: "There", chinese: "那里", pinyin: "nàlǐ", korean: "저기", romanization: "jeogi" },
+  { english: "Passport", chinese: "护照", pinyin: "hùzhào", korean: "여권", romanization: "yeogwon" },
+  { english: "Luggage", chinese: "行李", pinyin: "xíngli", korean: "짐", romanization: "jim" },
+  { english: "Map", chinese: "地图", pinyin: "dìtú", korean: "지도", romanization: "jido" },
+  { english: "Restaurant", chinese: "餐厅", pinyin: "cāntīng", korean: "식당", romanization: "sikdang" },
+  { english: "Menu", chinese: "菜单", pinyin: "càidān", korean: "메뉴", romanization: "menyu" },
+];
 const state = {
   me: store("personId"),
   people: new Map(),      // id → { name }
@@ -119,11 +141,10 @@ let factUnsubscribe = null;
 let listeningFactDate = null;
 let pendingMe = null;
 let pageSwipe = null;
+let renderedLanguageDate = dateKey();
 
-function dateKey() {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date());
+function dateKey(date = new Date()) {
+  const parts = zurichDateFormatter.formatToParts(date);
   const part = (type) => parts.find((p) => p.type === type).value;
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
@@ -206,6 +227,15 @@ onSnapshot(query(collection(db, "entries"), orderBy("createdAt", "desc")), (snap
 
 watchDailyFact();
 setInterval(watchDailyFact, 60000);
+setInterval(() => {
+  refreshLanguageOnDateChange();
+}, 60000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    watchDailyFact();
+    refreshLanguageOnDateChange();
+  }
+});
 
 $("welcome-pick").onclick = () => { show("pick"); renderPick(); };
 $("welcome-join").onclick = () => {
@@ -292,6 +322,7 @@ function render() {
   renderCommunity();
   renderFact();
   renderDailyWord();
+  renderTrainingWords();
   if (state.tab === "board") renderBoard();
   else renderHistory();
 }
@@ -372,6 +403,55 @@ function renderDailyWord() {
   pinyin.textContent = word.pinyin;
   korean.textContent = word.korean;
   romanization.textContent = word.romanization;
+}
+
+function refreshLanguageOnDateChange() {
+  const today = dateKey();
+  if (today === renderedLanguageDate) return;
+  renderedLanguageDate = today;
+  if (currentView === "main") {
+    renderDailyWord();
+    renderTrainingWords();
+  }
+}
+
+function renderTrainingWords() {
+  const list = $("training-words");
+  const empty = $("training-word-empty");
+  const countLabel = $("training-word-count");
+  if (!list || !empty || !countLabel) return;
+
+  const today = dateKey();
+  const count = state.entries.reduce((total, entry) => {
+    return entry.personId === state.me && dateKey(entry.date) === today
+      ? total + entry.count
+      : total;
+  }, 0);
+
+  empty.hidden = count > 0;
+  countLabel.hidden = count === 0;
+  list.hidden = count === 0;
+  if (count === 0) {
+    list.replaceChildren();
+    return;
+  }
+
+  const [year, month, day] = today.split("-").map(Number);
+  const dayIndex = Math.floor(Date.UTC(year, month - 1, day) / DAY);
+  countLabel.textContent = `${count} ${count === 1 ? "Wort" : "Wörter"} freigeschaltet`;
+  list.replaceChildren(...Array.from({ length: count }, (_, index) => {
+    const word = TRAINING_WORDS[(dayIndex % DAILY_WORDS.length + index + 1) % TRAINING_WORDS.length];
+    return el("article", { className: "word-entry training-word" },
+      el("span", { className: "word-label" }, `Wort ${index + 1}`),
+      el("strong", { className: "word-script" }, word.english),
+      el("span", { className: "word-label" }, "Chinesisch · Pinyin"),
+      el("strong", { className: "word-script" }, word.chinese),
+      el("span", { className: "word-phonetic" }, word.pinyin),
+      el("span", { className: "word-label" }, "Koreanisch · Umschrift"),
+      el("strong", { className: "word-script" }, word.korean),
+      el("span", { className: "word-phonetic" }, word.romanization),
+    );
+  }));
 }
 
 function setPage(page) {
