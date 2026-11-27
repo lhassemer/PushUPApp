@@ -6,9 +6,10 @@ Web-App (PWA) für Android und iPhone: Liegestütze eintragen, live vergleichen,
 
 - Kein Login: beim Öffnen «Account auswählen» oder «Neue Person beitreten»
 - Plus-Knopf → Anzahl eingeben → alle sehen es sofort
+- Beim Eintragen kann eine eigene Nachricht an die anderen mitgeschickt werden
 - Rangliste für Heute / Woche / Monat / Gesamt
 - Verlauf: wer wann wie viele Liegestütze eingetragen hat, nach Person filterbar
-- Push-Benachrichtigung an die anderen, sobald jemand etwas einträgt
+- Push-Benachrichtigung an die anderen, sobald jemand etwas einträgt; optional mit eigener Nachricht
 
 **Wichtig:** Ohne Login kann jeder mitmachen, der die Adresse der App kennt.
 
@@ -50,7 +51,7 @@ Die Live-App bleibt dann auf dem letzten funktionierenden Stand.
 ## Datenbank
 Firestore im Firebase-Projekt `push-up-duell` (Standort Zürich), Sammlungen:
 - `people`: Personen `{ name, createdAt }`
-- `entries`: Einträge `{ personId, count, createdAt }`
+- `entries`: Einträge `{ personId, count, createdAt, message? }`; `message` ist optional (max. 100 Zeichen)
 - `pushTokens`: Geräte für Push `{ personId, updatedAt }`
 
 Einträge lassen sich 24 Stunden lang löschen, danach sind sie fest (siehe `firestore.rules`).

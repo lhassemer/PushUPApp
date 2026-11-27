@@ -30,12 +30,13 @@ exports.notifyOnPushups = onDocumentCreated(
 
     const name = (personSnap.exists && personSnap.data().name) || "Jemand";
     const total = entriesSnap.docs.reduce((sum, d) => sum + (d.data().count || 0), 0) || entry.count;
+    const message = typeof entry.message === "string" ? entry.message.trim() : "";
 
     const res = await getMessaging().sendEachForMulticast({
       tokens,
       notification: {
         title: `${name}: +${entry.count} Liegestütze 💪`,
-        body: `Gesamt jetzt ${total}. Zieh nach!`,
+        body: message || `Gesamt jetzt ${total}. Zieh nach!`,
       },
       webpush: {
         notification: { icon: "/icons/icon-192.png", badge: "/icons/icon-192.png" },

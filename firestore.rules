@@ -22,12 +22,14 @@ service cloud.firestore {
     // Liegestütz-Einträge (= Verlauf)
     match /entries/{entryId} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['personId', 'count', 'createdAt'])
+      allow create: if request.resource.data.keys().hasOnly(['personId', 'count', 'message', 'createdAt'])
         && request.resource.data.personId is string
         && exists(/databases/$(database)/documents/people/$(request.resource.data.personId))
         && request.resource.data.count is int
         && request.resource.data.count >= 1
         && request.resource.data.count <= 1000
+        && (!request.resource.data.keys().hasAny(['message'])
+          || (request.resource.data.message is string && request.resource.data.message.size() <= 100))
         && request.resource.data.createdAt == request.time;
       // Einträge können nie geändert und nur 24 Stunden lang gelöscht werden
       allow update: if false;

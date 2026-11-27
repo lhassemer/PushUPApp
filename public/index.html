@@ -107,6 +107,9 @@
     <form id="add-form" method="dialog" novalidate>
       <h2>Liegestütze eintragen</h2>
       <input id="add-count" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="1000" placeholder="0" aria-label="Anzahl">
+      <label>Nachricht an die anderen (optional)
+        <input id="add-message" type="text" maxlength="100" placeholder="z. B. Zeit nachzuziehen!">
+      </label>
       <div class="chips" id="add-chips">
         <button type="button" data-add="5">+5</button>
         <button type="button" data-add="10">+10</button>

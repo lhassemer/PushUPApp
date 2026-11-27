@@ -320,6 +320,7 @@ $("tabbar").addEventListener("click", (e) => {
 // ───────────── Eintragen ─────────────
 $("open-add").onclick = () => {
   $("add-count").value = "";
+  $("add-message").value = "";
   setError("add-error");
   $("dlg-add").showModal();
   $("add-count").focus();
@@ -334,6 +335,7 @@ $("add-chips").addEventListener("click", (e) => {
 $("add-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const count = Number($("add-count").value);
+  const message = $("add-message").value.trim();
   if (!Number.isInteger(count) || count < 1 || count > 1000) {
     return setError("add-error", "Bitte eine Zahl zwischen 1 und 1000 eingeben.");
   }
@@ -342,6 +344,7 @@ $("add-form").addEventListener("submit", async (e) => {
     await addDoc(collection(db, "entries"), {
       personId: state.me,
       count,
+      ...(message ? { message } : {}),
       createdAt: serverTimestamp(),
     });
     toast(`+${count} eingetragen 💪`);
