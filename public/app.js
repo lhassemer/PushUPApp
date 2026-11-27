@@ -424,7 +424,7 @@ function renderTrainingWords() {
   const today = dateKey();
   const count = state.entries.reduce((total, entry) => {
     return entry.personId === state.me && dateKey(entry.date) === today
-      ? total + entry.count
+      ? total + 1
       : total;
   }, 0);
 
