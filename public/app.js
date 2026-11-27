@@ -64,6 +64,11 @@ const db = initializeFirestore(app, {
 
 const DAY = 86400000;
 const PAGE = 100;
+const pageViewport = $("page-viewport");
+const addButton = $("open-add");
+if (pageViewport && addButton && pageViewport.contains(addButton)) {
+  pageViewport.after(addButton);
+}
 const DAILY_WORDS = [
   { english: "Hello", chinese: "你好", pinyin: "nǐ hǎo", korean: "안녕하세요", romanization: "annyeonghaseyo" },
   { english: "Thank you", chinese: "谢谢", pinyin: "xièxie", korean: "감사합니다", romanization: "gamsahamnida" },
@@ -353,11 +358,20 @@ function renderDailyWord() {
   const [year, month, day] = dateKey().split("-").map(Number);
   const dayIndex = Math.floor(Date.UTC(year, month - 1, day) / DAY);
   const word = DAILY_WORDS[dayIndex % DAILY_WORDS.length];
-  $("daily-word-english").textContent = word.english;
-  $("daily-word-chinese").textContent = word.chinese;
-  $("daily-word-pinyin").textContent = word.pinyin;
-  $("daily-word-korean").textContent = word.korean;
-  $("daily-word-romanization").textContent = word.romanization;
+  const fields = [
+    $("daily-word-english"),
+    $("daily-word-chinese"),
+    $("daily-word-pinyin"),
+    $("daily-word-korean"),
+    $("daily-word-romanization"),
+  ];
+  if (fields.some((field) => !field)) return;
+  const [english, chinese, pinyin, korean, romanization] = fields;
+  english.textContent = word.english;
+  chinese.textContent = word.chinese;
+  pinyin.textContent = word.pinyin;
+  korean.textContent = word.korean;
+  romanization.textContent = word.romanization;
 }
 
 function setPage(page) {
